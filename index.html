@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000010">
+<title>NEON DRIVE by Sk Fahim</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{width:100%;height:100%;overflow:hidden;background:#000010;font-family:'Courier New',monospace;touch-action:none;user-select:none;}
+canvas{display:block;position:absolute;top:0;left:0;}
+.screen{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(0,0,16,0.95);}
+.screen.hide{display:none!important;}
+.scanlines{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,255,255,0.018) 2px,rgba(0,255,255,0.018) 4px);}
+.logo{font-size:clamp(42px,12vw,86px);font-weight:900;letter-spacing:.12em;
+background:linear-gradient(135deg,#0ff 0%,#f0f 50%,#ff0 100%);
+-webkit-background-clip:text;background-clip:text;color:transparent;
+filter:drop-shadow(0 0 28px rgba(0,255,255,.8));
+animation:logoPulse 2.5s ease-in-out infinite;line-height:1;}
+.logo-sub{font-size:clamp(8px,2vw,12px);letter-spacing:.6em;color:rgba(0,255,255,.5);text-transform:uppercase;margin-bottom:6px;}
+.mode-grid{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;}
+.mode-card{
+width:clamp(128px,36vw,165px);padding:16px 10px;
+border:1.5px solid rgba(0,255,255,.35);background:rgba(0,10,30,.75);
+cursor:pointer;text-align:center;transition:all .15s;position:relative;overflow:hidden;
+}
+.mode-card:hover,.mode-card:active{border-color:#0ff;background:rgba(0,255,255,.12);transform:scale(1.04);}
+.mode-card::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(0,255,255,.06),transparent);pointer-events:none;}
+.mode-icon{font-size:30px;margin-bottom:5px;}
+.mode-title{font-size:13px;font-weight:900;letter-spacing:.2em;color:#0ff;text-shadow:0 0 10px #0ff;}
+.mode-desc{font-size:10px;color:#668;letter-spacing:.1em;margin-top:3px;line-height:1.5;}
+.mode-badge{position:absolute;top:5px;right:5px;background:#f0f;color:#000;font-size:8px;font-weight:900;padding:2px 4px;letter-spacing:.1em;}
+.nbtn{
+padding:12px 36px;background:transparent;
+border:2px solid #0ff;color:#0ff;font-size:14px;letter-spacing:.3em;
+font-family:inherit;cursor:pointer;font-weight:900;
+text-shadow:0 0 10px #0ff;box-shadow:0 0 18px rgba(0,255,255,.2);
+transition:all .15s;animation:btnGlow 2s ease-in-out infinite;
+}
+.nbtn:hover,.nbtn:active{background:rgba(0,255,255,.18);box-shadow:0 0 34px rgba(0,255,255,.5);transform:scale(1.05);}
+.nbtn.red{border-color:#f0f;color:#f0f;text-shadow:0 0 10px #f0f;box-shadow:0 0 18px rgba(255,0,255,.2);animation:none;}
+.nbtn.red:hover,.nbtn.red:active{background:rgba(255,0,255,.18);}
+.nbtn.sm{padding:8px 20px;font-size:11px;}
+.nbtn.yellow{border-color:#ff0;color:#ff0;text-shadow:0 0 10px #ff0;box-shadow:0 0 18px rgba(255,255,0,.2);animation:none;}
+.sinfo{font-size:clamp(11px,2.5vw,14px);color:rgba(255,255,255,.7);letter-spacing:.2em;text-align:center;line-height:2.4;}
+.sinfo b{color:#0ff;font-weight:normal;}
+.gold{color:#ff0!important;}
+/* HUD */
+#hud{position:fixed;inset:0;z-index:20;pointer-events:none;display:none;}
+#hud-top{position:absolute;top:0;left:0;right:0;padding:10px 14px;display:flex;justify-content:space-between;align-items:flex-start;}
+.hud-score{font-size:clamp(15px,4vw,20px);font-weight:900;color:#fff;letter-spacing:.12em;text-shadow:0 0 12px #0ff;}
+.hud-score span{color:#0ff;}
+.hud-lives{font-size:clamp(13px,3.5vw,18px);}
+/* Speed display in HUD */
+#hud-speed-display{
+position:absolute;top:10px;left:50%;transform:translateX(-50%);
+font-size:clamp(11px,2.5vw,15px);font-weight:900;letter-spacing:.2em;
+color:#ff0;text-shadow:0 0 8px #ff0;
+}
+/* Race HUD */
+#race-hud{position:absolute;top:0;left:0;right:0;padding:7px 12px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(to bottom,rgba(0,0,16,.8),transparent);}
+.race-info{font-size:11px;letter-spacing:.15em;text-align:center;}
+.race-you{color:#0ff;text-shadow:0 0 8px #0ff;}
+.race-opp{color:#f0f;text-shadow:0 0 8px #f0f;}
+#race-dist{font-size:clamp(12px,3vw,16px);color:#ff0;font-weight:900;letter-spacing:.15em;text-shadow:0 0 10px #ff0;}
+#progress-wrap{position:absolute;top:44px;left:14px;right:14px;height:5px;background:rgba(255,255,255,.1);border-radius:3px;overflow:visible;}
+#progress-you{position:absolute;top:0;left:0;height:100%;background:linear-gradient(90deg,#0ff,#0af);border-radius:3px;transition:width .1s;}
+#progress-opp{position:absolute;top:0;left:0;height:100%;background:linear-gradient(90deg,#f0f,#a0f);border-radius:3px;transition:width .1s;}
+.prog-flag{position:absolute;top:-5px;font-size:13px;}
+/* Speed bar (left side) */
+#spd-wrap{position:absolute;bottom:116px;left:10px;display:flex;flex-direction:column;align-items:center;gap:3px;}
+#spd-track{width:5px;height:65px;background:rgba(0,255,255,.08);border:1px solid rgba(0,255,255,.25);border-radius:3px;overflow:hidden;display:flex;flex-direction:column-reverse;}
+#spd-fill{width:100%;height:0%;background:linear-gradient(to top,#0ff,#f0f);border-radius:3px;transition:height .15s;}
+#spd-lbl{font-size:8px;color:rgba(0,255,255,.5);letter-spacing:1px;}
+#net-badge{position:absolute;top:10px;right:14px;font-size:9px;letter-spacing:.12em;padding:3px 7px;border:1px solid;border-radius:2px;}
+#net-badge.conn{border-color:#0f8;color:#0f8;text-shadow:0 0 6px #0f8;}
+#net-badge.wait{border-color:#ff0;color:#ff0;animation:blink .8s ease-in-out infinite;}
+#net-badge.off{border-color:#f00;color:#f00;}
+#bot-label{position:absolute;top:46px;right:14px;font-size:9px;color:rgba(255,0,255,.7);letter-spacing:.12em;}
+/* ── CONTROLS ── */
+#controls{position:fixed;bottom:0;left:0;width:100%;height:108px;z-index:30;display:none;pointer-events:none;}
+/* Left / Right steer buttons */
+.cbtn{
+position:absolute;bottom:16px;
+width:78px;height:76px;border-radius:14px;
+border:1.5px solid rgba(0,255,255,.45);background:rgba(0,15,35,.72);
+backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;
+font-size:26px;color:#0ff;pointer-events:all;cursor:pointer;
+text-shadow:0 0 10px #0ff;box-shadow:0 0 16px rgba(0,255,255,.1);
+transition:all .08s;-webkit-user-select:none;
+}
+.cbtn:active,.cbtn.pressed{background:rgba(0,255,255,.25);transform:scale(.92);box-shadow:0 0 28px rgba(0,255,255,.45);}
+#btn-left{left:14px;}
+#btn-right{right:14px;}
+/* Speed UP / DOWN buttons — center-right area */
+#speed-btns{
+position:absolute;bottom:16px;right:104px;
+display:flex;flex-direction:column;gap:6px;pointer-events:all;
+}
+.spd-btn{
+width:52px;height:34px;border-radius:8px;
+border:1.5px solid rgba(255,255,0,.5);background:rgba(30,25,0,.75);
+display:flex;align-items:center;justify-content:center;
+font-size:18px;color:#ff0;cursor:pointer;
+text-shadow:0 0 8px #ff0;box-shadow:0 0 12px rgba(255,255,0,.1);
+transition:all .08s;-webkit-user-select:none;
+}
+.spd-btn:active,.spd-btn.pressed{background:rgba(255,220,0,.22);transform:scale(.92);box-shadow:0 0 22px rgba(255,255,0,.4);}
+/* Current speed readout between speed buttons */
+#spd-readout{
+position:absolute;bottom:16px;
+left:50%;transform:translateX(-50%);
+font-size:10px;font-weight:900;color:#ff0;letter-spacing:.12em;
+text-shadow:0 0 8px #ff0;pointer-events:none;text-align:center;
+width:70px;
+}
+/* Lobby */
+#lobby-code{font-size:clamp(32px,9vw,56px);font-weight:900;letter-spacing:.35em;color:#ff0;text-shadow:0 0 20px #ff0,0 0 40px #ff0;margin:4px 0;display:inline-block;vertical-align:middle;}
+#lobby-status{font-size:11px;letter-spacing:.18em;color:rgba(0,255,255,.7);margin-top:4px;}
+#join-input{
+background:rgba(0,10,30,.8);border:2px solid rgba(0,255,255,.5);
+color:#0ff;font-family:inherit;font-size:22px;font-weight:900;
+letter-spacing:.35em;text-align:center;padding:10px 14px;width:190px;
+text-transform:uppercase;outline:none;caret-color:#0ff;
+}
+#join-input::placeholder{color:rgba(0,255,255,.25);letter-spacing:.2em;}
+/* Copy button styles */
+#btn-copy-code.copied{
+    background:rgba(0,255,255,.25) !important;
+    border-color:#0f8 !important;
+    color:#0f8 !important;
+    animation:none !important;
+    box-shadow:0 0 20px rgba(0,255,136,.4) !important;
+}
+/* Result */
+#result-icon{font-size:60px;margin-bottom:2px;}
+#result-title{font-size:clamp(26px,8vw,54px);font-weight:900;letter-spacing:.15em;}
+.win{color:#ff0;text-shadow:0 0 24px #ff0,0 0 60px #ff0;}
+.lose{color:#f0f;text-shadow:0 0 24px #f0f;}
+/* Countdown */
+#countdown{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;pointer-events:none;background:rgba(0,0,16,.3);}
+#countdown-num{font-size:clamp(80px,25vw,160px);font-weight:900;letter-spacing:.1em;color:#ff0;text-shadow:0 0 40px #ff0,0 0 80px #ff0;}
+@keyframes logoPulse{0%,100%{filter:drop-shadow(0 0 28px rgba(0,255,255,.8));}50%{filter:drop-shadow(0 0 44px rgba(255,0,255,.9));}}
+@keyframes btnGlow{0%,100%{box-shadow:0 0 18px rgba(0,255,255,.2);}50%{box-shadow:0 0 30px rgba(0,255,255,.38);}}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.2;}}
+@keyframes cdPop{0%{transform:scale(1.7);opacity:0;}35%{transform:scale(1);opacity:1;}75%{opacity:1;}100%{opacity:0;transform:scale(.5);}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<!-- MAIN MENU -->
+<div class="screen" id="scr-menu">
+<div class="scanlines"></div>
+<div class="logo">NEON<br>DRIVE</div>
+<div class="logo-sub">Select Mode</div>
+<div class="mode-grid">
+<div class="mode-card" onclick="startLifeMode()">
+<div class="mode-icon">❤️</div>
+<div class="mode-title">LIFE MODE</div>
+<div class="mode-desc">Dodge traffic.<br>Survive as long<br>as you can.</div>
+</div>
+<div class="mode-card" onclick="showRaceMenu()">
+<div class="mode-icon">🏁</div>
+<div class="mode-title">RACE MODE</div>
+<div class="mode-badge">NEW</div>
+<div class="mode-desc">First to 1000m<br>wins. Bot or<br>real opponent.</div>
+</div>
+</div>
+<div class="sinfo">BEST &nbsp;<b id="hs-disp">---</b></div>
+</div>
+<!-- RACE MENU -->
+<div class="screen hide" id="scr-race-menu">
+<div class="scanlines"></div>
+<div class="logo" style="font-size:clamp(28px,8vw,52px)">RACE MODE</div>
+<div class="logo-sub">Choose opponent</div>
+<div class="mode-grid">
+<div class="mode-card" onclick="startRaceBot()">
+<div class="mode-icon">🤖</div>
+<div class="mode-title">VS BOT</div>
+<div class="mode-desc">Race against AI.<br>Choose difficulty.</div>
+</div>
+<div class="mode-card" onclick="showLobby()">
+<div class="mode-icon">🌐</div>
+<div class="mode-title">VS PLAYER</div>
+<div class="mode-badge">P2P</div>
+<div class="mode-desc">Real-time race<br>via WebRTC.<br>Share code!</div>
+</div>
+</div>
+<div style="display:flex;gap:7px;align-items:center;">
+<span style="font-size:10px;color:#668;letter-spacing:.15em;">BOT DIFF:</span>
+<button class="nbtn sm" id="diff-easy" onclick="setBotDiff('easy')">EASY</button>
+<button class="nbtn sm" id="diff-med" onclick="setBotDiff('medium')">MED</button>
+<button class="nbtn sm" id="diff-hard" onclick="setBotDiff('hard')">HARD</button>
+</div>
+<button class="nbtn red sm" onclick="showScreen('scr-menu')">← BACK</button>
+</div>
+<!-- ONLINE LOBBY -->
+<div class="screen hide" id="scr-lobby">
+<div class="scanlines"></div>
+<div style="font-size:13px;letter-spacing:.25em;color:#0ff;">ONLINE RACE</div>
+<!-- HOST tab content -->
+<div id="panel-host" style="text-align:center;">
+<div style="font-size:10px;color:#446;letter-spacing:.2em;margin-bottom:4px;">YOUR ROOM CODE</div>
+<div>
+    <span id="lobby-code">????</span>
+    <button class="nbtn sm" id="btn-copy-code" onclick="copyRoomCode()" style="margin-left:8px;padding:6px 12px;font-size:10px;vertical-align:middle;">📋 COPY</button>
+</div>
+<div style="font-size:9px;color:#446;margin-top:4px;">Tap 📋 to copy code • Share with your friend!</div>
+<button class="nbtn sm" style="margin-top:8px;" onclick="refreshCode()">🔄 NEW CODE</button>
+<div id="lobby-status">Generating code...</div>
+<div style="margin-top:8px;font-size:9px;color:#446;letter-spacing:.12em;max-width:240px;line-height:1.9;">Share this 4-letter code with your friend.<br>They tap JOIN and enter it.</div>
+</div>
+<!-- JOIN tab content -->
+<div id="panel-join" style="text-align:center;display:none;">
+<div style="font-size:10px;color:#446;letter-spacing:.2em;margin-bottom:8px;">ENTER ROOM CODE</div>
+<input id="join-input" maxlength="4" placeholder="XXXX" autocomplete="off" spellcheck="false" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')">
+<br><br>
+<button class="nbtn" onclick="joinRoom()">JOIN RACE</button>
+<div id="join-status" style="font-size:10px;color:#668;margin-top:6px;letter-spacing:.12em;min-height:16px;"></div>
+</div>
+<div style="display:flex;gap:8px;">
+<button class="nbtn sm" id="tab-host" onclick="showLobbyTab('host')">HOST</button>
+<button class="nbtn sm" id="tab-join" onclick="showLobbyTab('join')">JOIN</button>
+</div>
+<button class="nbtn red sm" onclick="cancelLobby()">CANCEL</button>
+</div>
+<!-- RESULT -->
+<div class="screen hide" id="scr-result">
+<div class="scanlines"></div>
+<div id="result-icon">🏆</div>
+<div id="result-title" class="win">YOU WIN!</div>
+<div class="sinfo" id="result-stats"></div>
+<button class="nbtn" onclick="retryFromResult()">RETRY</button>
+<button class="nbtn red sm" onclick="showScreen('scr-menu')">MENU</button>
+</div>
+<!-- HUD -->
+<div id="hud">
+<div id="hud-top" style="display:none;">
+<div class="hud-score">SCORE <span id="score-num">0</span></div>
+<div id="hud-speed-display">SPD: <span id="spd-num">4</span></div>
+<div class="hud-lives" id="hud-lives">❤️❤️❤️</div>
+</div>
+<div id="race-hud" style="display:none;">
+<div class="race-info race-you">YOU<br><span id="you-dist">0m</span></div>
+<div id="race-dist">1000m</div>
+<div class="race-info race-opp" id="opp-label">OPP<br><span id="opp-dist">0m</span></div>
+</div>
+<div id="progress-wrap" style="display:none;">
+<div id="progress-you"><span class="prog-flag" style="right:-7px;">🔵</span></div>
+<div id="progress-opp"><span class="prog-flag" style="right:-7px;">🔴</span></div>
+</div>
+<div id="net-badge" class="off" style="display:none;">●OFFLINE</div>
+<div id="bot-label" style="display:none;">🤖 BOT</div>
+<div id="spd-wrap">
+<div id="spd-track"><div id="spd-fill"></div></div>
+<div id="spd-lbl">SPD</div>
+</div>
+</div>
+<!-- Controls -->
+<div id="controls">
+<div class="cbtn" id="btn-left">◀</div>
+<!-- Speed UP / DOWN buttons -->
+<div id="speed-btns">
+<div class="spd-btn" id="btn-spdup">▲</div>
+<div class="spd-btn" id="btn-spddn">▼</div>
+</div>
+<!-- Speed readout between steering & speed btns -->
+<div id="spd-readout">SPD<br><span id="spd-readout-num">4</span></div>
+<div class="cbtn" id="btn-right">▶</div>
+</div>
+<!-- Countdown -->
+<div id="countdown">
+<div id="countdown-num">3</div>
+</div>
+<script>
+// ═══════════════════════════
+//  CANVAS
+// ═══════════════════════════
+const canvas=document.getElementById('c');
+const ctx=canvas.getContext('2d');
+let W,H;
+function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight;}
+resize();window.addEventListener('resize',resize);
+// ═══════════════════════════
+//  CONSTANTS
+// ═══════════════════════════
+const LANES=5,CAR_W=34,CAR_H=58;
+const RACE_DIST=1000;
+const CAR_COLORS=['#f00','#f80','#ff0','#0f8','#08f','#f0f','#fff','#f44','#4ff'];
+const HS_KEY='neondrive_hs';
+const SPD_MIN=2, SPD_MAX=20;
+// ═══════════════════════════
+//  STATE
+// ═══════════════════════════
+let gameMode='life';
+let gameState='menu';
+let score=0,lives=3,highScore=+(localStorage.getItem(HS_KEY)||0);
+let gameSpeed=6, manualSpeed=6;
+let frameN=0,roadY=0,laneCD=0;
+let myDist=0,oppDist=0;
+let botDifficulty='medium';
+let botLane=2,botTargetLane=2,botLaneCD=0;
+let flashT=0;
+let player={x:0,y:0,lane:2,targetX:0,inv:0};
+let enemies=[];
+let stars=Array.from({length:80},()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.4+0.3,spd:Math.random()*0.3+0.1}));
+// ═══════════════════════════
+//  ROAD GEOMETRY
+// ═══════════════════════════
+function roadInfo(){const rW=Math.min(W*.72,420),rL=(W-rW)/2;return{rW,rL,lW:rW/LANES};}
+function laneX(l){const{rW,rL,lW}=roadInfo();return rL+lW*l+lW/2;}
+// ═══════════════════════════
+//  INPUT — steer
+// ═══════════════════════════
+const keys={left:false,right:false};
+document.addEventListener('keydown',e=>{
+if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=true;
+if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=true;
+if(e.key==='ArrowUp'||e.key==='w'||e.key==='W')changeSpeed(1);
+if(e.key==='ArrowDown'||e.key==='s'||e.key==='S')changeSpeed(-1);
+});
+document.addEventListener('keyup',e=>{
+if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=false;
+if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=false;
+});
+function wireSteerBtn(id,key){
+const b=document.getElementById(id);
+const on=()=>{keys[key]=true;b.classList.add('pressed');};
+const off=()=>{keys[key]=false;b.classList.remove('pressed');};
+b.addEventListener('touchstart',e=>{e.preventDefault();on();},{passive:false});
+b.addEventListener('touchend',e=>{e.preventDefault();off();},{passive:false});
+b.addEventListener('touchcancel',e=>{e.preventDefault();off();},{passive:false});
+b.addEventListener('mousedown',on);b.addEventListener('mouseup',off);b.addEventListener('mouseleave',off);
+}
+wireSteerBtn('btn-left','left');
+wireSteerBtn('btn-right','right');
+// Speed button wiring
+function wireSpdBtn(id,delta){
+const b=document.getElementById(id);
+let interval=null;
+const start=()=>{
+changeSpeed(delta);b.classList.add('pressed');
+interval=setInterval(()=>changeSpeed(delta),160);
+};
+const stop=()=>{b.classList.remove('pressed');clearInterval(interval);interval=null;};
+b.addEventListener('touchstart',e=>{e.preventDefault();start();},{passive:false});
+b.addEventListener('touchend',e=>{e.preventDefault();stop();},{passive:false});
+b.addEventListener('touchcancel',e=>{e.preventDefault();stop();},{passive:false});
+b.addEventListener('mousedown',start);
+b.addEventListener('mouseup',stop);
+b.addEventListener('mouseleave',stop);
+}
+wireSpdBtn('btn-spdup', 1);
+wireSpdBtn('btn-spddn',-1);
+function changeSpeed(delta){
+manualSpeed=Math.max(SPD_MIN,Math.min(SPD_MAX,manualSpeed+delta));
+gameSpeed=manualSpeed;
+updateSpdReadout();
+}
+function updateSpdReadout(){
+const n=Math.round(gameSpeed);
+const el=document.getElementById('spd-readout-num');
+if(el)el.textContent=n;
+const el2=document.getElementById('spd-num');
+if(el2)el2.textContent=n;
+const pct=Math.min(1,(gameSpeed-SPD_MIN)/(SPD_MAX-SPD_MIN));
+const fill=document.getElementById('spd-fill');
+if(fill)fill.style.height=(pct*100)+'%';
+}
+// ═══════════════════════════
+//  SCREEN MANAGEMENT
+// ═══════════════════════════
+const ALL_SCREENS=['scr-menu','scr-race-menu','scr-lobby','scr-result'];
+function showScreen(id){
+ALL_SCREENS.forEach(s=>document.getElementById(s).classList.add('hide'));
+if(id)document.getElementById(id).classList.remove('hide');
+}
+function hideAllScreens(){ALL_SCREENS.forEach(s=>document.getElementById(s).classList.add('hide'));}
+// ═══════════════════════════
+//  MENU ACTIONS
+// ═══════════════════════════
+document.getElementById('hs-disp').textContent=highScore||'---';
+function startLifeMode(){gameMode='life';startCountdown(()=>beginGame());}
+function showRaceMenu(){showScreen('scr-race-menu');}
+function startRaceBot(){gameMode='race-bot';startCountdown(()=>beginGame());}
+function retryFromResult(){
+if(gameMode==='life')startLifeMode();
+else if(gameMode==='race-bot')startRaceBot();
+else showScreen('scr-menu');
+}
+function setBotDiff(d){
+botDifficulty=d;
+['easy','med','hard'].forEach(x=>{
+const el=document.getElementById('diff-'+x);
+const active=(x===d)||(d==='medium'&&x==='med');
+el.style.borderColor=el.style.color=active?'#0ff':'rgba(0,255,255,.3)';
+});
+}
+setBotDiff('medium');
+// ═══════════════════════════
+//  COUNTDOWN
+// ═══════════════════════════
+function startCountdown(cb){
+hideAllScreens();
+const el=document.getElementById('countdown');
+const num=document.getElementById('countdown-num');
+el.style.display='flex';
+let n=3;
+function tick(){
+if(n>0){
+num.textContent=n;num.style.color='#ff0';
+num.style.animation='none';void num.offsetWidth;num.style.animation='cdPop .85s ease-out forwards';
+n--;setTimeout(tick,900);
+} else {
+num.textContent='GO!';num.style.color='#0ff';
+num.style.animation='none';void num.offsetWidth;num.style.animation='cdPop .85s ease-out forwards';
+setTimeout(()=>{el.style.display='none';num.style.color='#ff0';cb();},850);
+}
+}
+tick();
+}
+// ═══════════════════════════
+//  BEGIN GAME
+// ═══════════════════════════
+function beginGame(){
+score=0;lives=3;frameN=0;roadY=0;laneCD=0;flashT=0;
+myDist=0;oppDist=0;
+manualSpeed=6;gameSpeed=6;
+botLane=Math.floor(Math.random()*LANES);botTargetLane=botLane;botLaneCD=0;
+enemies=[];
+player={x:laneX(2),y:H*.75,lane:2,targetX:laneX(2),inv:0};
+gameState='playing';
+document.getElementById('hud').style.display='block';
+document.getElementById('controls').style.display='block';
+updateSpdReadout();
+const lifeMode=gameMode==='life';
+document.getElementById('hud-top').style.display=lifeMode?'flex':'none';
+document.getElementById('race-hud').style.display=lifeMode?'none':'flex';
+document.getElementById('progress-wrap').style.display=lifeMode?'none':'block';
+document.getElementById('net-badge').style.display=(gameMode==='race-online')?'block':'none';
+document.getElementById('bot-label').style.display=(gameMode==='race-bot')?'block':'none';
+if(gameMode==='race-bot'){
+document.getElementById('opp-label').innerHTML='🤖 BOT<br><span id="opp-dist">0m</span>';
+} else if(gameMode==='race-online'){
+updateNetBadge('conn');
+document.getElementById('opp-label').innerHTML='👤 PEER<br><span id="opp-dist">0m</span>';
+}
+updateLifeHUD();
+}
+// ═══════════════════════════
+//  HUD
+// ═══════════════════════════
+function updateLifeHUD(){
+document.getElementById('score-num').textContent=Math.floor(score);
+document.getElementById('hud-lives').textContent='❤️'.repeat(Math.max(0,lives));
+updateSpdReadout();
+}
+function updateRaceHUD(){
+const yd=document.getElementById('you-dist');if(yd)yd.textContent=Math.floor(myDist)+'m';
+const od=document.getElementById('opp-dist');if(od)od.textContent=Math.floor(oppDist)+'m';
+document.getElementById('progress-you').style.width=(Math.min(1,myDist/RACE_DIST)*100)+'%';
+document.getElementById('progress-opp').style.width=(Math.min(1,oppDist/RACE_DIST)*100)+'%';
+updateSpdReadout();
+}
+function updateNetBadge(s){
+const el=document.getElementById('net-badge');
+el.className='';el.classList.add(s);
+el.textContent=s==='conn'?'● CONNECTED':s==='wait'?'◌ WAITING':'● OFFLINE';
+}
+// ═══════════════════════════
+//  BOT AI
+// ═══════════════════════════
+function updateBot(){
+const cfg={easy:{spd:.7,react:80,err:.35},medium:{spd:.88,react:48,err:.18},hard:{spd:1.06,react:26,err:.05}}[botDifficulty];
+oppDist+=gameSpeed*cfg.spd*.012;
+if(botLaneCD>0){botLaneCD--;return;}
+botLaneCD=cfg.react;
+const danger=enemies.filter(e=>e.lane===botTargetLane&&e.y<H*.65&&e.y>-80);
+if(danger.length&&Math.random()>cfg.err){
+const opts=[];
+if(botTargetLane>0)opts.push(botTargetLane-1);
+if(botTargetLane<LANES-1)opts.push(botTargetLane+1);
+if(opts.length)botTargetLane=opts[Math.floor(Math.random()*opts.length)];
+} else if(Math.random()<.12){
+const d=Math.random()<.5?-1:1,nl=botTargetLane+d;
+if(nl>=0&&nl<LANES)botTargetLane=nl;
+}
+botLane+=(botTargetLane-botLane)*.14;
+}
+// ═══════════════════════════
+//  COLLISION
+// ═══════════════════════════
+function checkCollisions(){
+if(player.inv>0)return;
+for(const e of enemies){
+if(Math.abs(player.x-e.x)<(CAR_W+e.w)*.38&&Math.abs(player.y-e.y)<(CAR_H+e.h)*.38){
+if(gameMode==='life'){
+lives--;player.inv=130;flashT=10;
+updateLifeHUD();
+if(lives<=0)endGame('dead');
+} else {
+manualSpeed=Math.max(SPD_MIN,manualSpeed-2);
+gameSpeed=manualSpeed;
+player.inv=90;flashT=8;
+updateSpdReadout();
+}
+return;
+}
+}
+}
+// ═══════════════════════════
+//  END GAME
+// ═══════════════════════════
+function endGame(reason){
+gameState='result';
+document.getElementById('controls').style.display='none';
+document.getElementById('hud').style.display='none';
+if(gameMode==='life'){
+if(score>highScore){highScore=Math.floor(score);localStorage.setItem(HS_KEY,highScore);}
+document.getElementById('hs-disp').textContent=highScore;
+document.getElementById('result-icon').textContent='💥';
+const t=document.getElementById('result-title');t.className='lose';t.textContent='WRECKED';
+document.getElementById('result-stats').innerHTML=`SCORE &nbsp;<b>${Math.floor(score)}</b><br>BEST &nbsp;<b class="gold">${highScore}</b>`;
+} else {
+const won=reason==='win';
+document.getElementById('result-icon').textContent=won?'🏆':'💨';
+const t=document.getElementById('result-title');t.className=won?'win':'lose';t.textContent=won?'YOU WIN!':'YOU LOSE!';
+document.getElementById('result-stats').innerHTML=`YOUR DIST &nbsp;<b>${Math.floor(myDist)}m</b><br>OPP DIST &nbsp;<b>${Math.floor(oppDist)}m</b>`;
+}
+if(gameMode==='race-online')rtcClose();
+showScreen('scr-result');
+}
+// ═══════════════════════════
+//  UPDATE
+// ═══════════════════════════
+function update(){
+if(gameState!=='playing')return;
+frameN++;
+if(gameMode==='life'){
+score+=gameSpeed*.05;
+const autoSpd=Math.min(SPD_MAX,4+Math.floor(score/250)*.5);
+gameSpeed=Math.max(manualSpeed,autoSpd);
+} else {
+myDist+=gameSpeed*.012;
+const autoSpd=Math.min(SPD_MAX,4+Math.floor(myDist/100)*.4);
+gameSpeed=Math.max(manualSpeed,autoSpd);
+updateBot();
+if(myDist>=RACE_DIST){endGame('win');return;}
+if(oppDist>=RACE_DIST){endGame('lose');return;}
+if(gameMode==='race-online')rtcSend({type:'pos',dist:myDist});
+}
+if(laneCD>0)laneCD--;
+if(laneCD===0){
+if(keys.left&&player.lane>0){player.lane--;player.targetX=laneX(player.lane);laneCD=16;}
+if(keys.right&&player.lane<LANES-1){player.lane++;player.targetX=laneX(player.lane);laneCD=16;}
+}
+player.x+=(player.targetX-player.x)*.18;
+if(player.inv>0)player.inv--;
+if(flashT>0)flashT--;
+roadY=(roadY+gameSpeed)%(H/6);
+for(const s of stars){s.y+=s.spd*.003;if(s.y>1)s.y=0;}
+if(frameN%Math.max(28,82-Math.floor(gameSpeed*3))===0)spawnEnemy();
+for(const e of enemies)e.y+=gameSpeed*1.1;
+enemies=enemies.filter(e=>e.y<H+110);
+checkCollisions();
+if(gameMode==='life')updateLifeHUD();
+else updateRaceHUD();
+}
+function spawnEnemy(){
+const lane=Math.floor(Math.random()*LANES);
+const color=CAR_COLORS[Math.floor(Math.random()*CAR_COLORS.length)];
+const big=Math.random()<.25;
+enemies.push({lane,x:laneX(lane),y:-CAR_H,color,big,w:big?CAR_W*1.1:CAR_W,h:big?CAR_H*1.3:CAR_H});
+}
+// ═══════════════════════════
+//  DRAW
+// ═══════════════════════════
+function drawCarShape(x,y,w,h,color,isPlayer){
+ctx.save();ctx.translate(x,y);
+ctx.fillStyle=color;
+ctx.shadowColor=isPlayer?'#0ff':color;ctx.shadowBlur=isPlayer?18:8;
+ctx.beginPath();ctx.roundRect(-w/2,-h/2,w,h,6);ctx.fill();
+ctx.shadowBlur=0;
+ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(-w/2+4,-h/2+10,w-8,h*.35);
+ctx.fillStyle='#ffe';ctx.fillRect(-w/2+3,h/2-13,10,8);ctx.fillRect(w/2-13,h/2-13,10,8);
+ctx.fillStyle='#f22';ctx.fillRect(-w/2+3,-h/2+2,10,6);ctx.fillRect(w/2-13,-h/2+2,10,6);
+ctx.restore();
+}
+function drawBotCar(x,y){
+ctx.save();ctx.translate(x,y);
+ctx.fillStyle='#f0f';ctx.shadowColor='#f0f';ctx.shadowBlur=14;
+ctx.beginPath();ctx.roundRect(-CAR_W/2,-CAR_H/2,CAR_W,CAR_H,6);ctx.fill();
+ctx.shadowBlur=0;
+ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(-CAR_W/2+4,-CAR_H/2+10,CAR_W-8,CAR_H*.35);
+ctx.fillStyle='#ff8';ctx.fillRect(-CAR_W/2+3,CAR_H/2-13,10,8);ctx.fillRect(CAR_W/2-13,CAR_H/2-13,10,8);
+ctx.fillStyle='#c00';ctx.fillRect(-CAR_W/2+3,-CAR_H/2+2,10,6);ctx.fillRect(CAR_W/2-13,-CAR_H/2+2,10,6);
+ctx.fillStyle='rgba(255,0,255,.85)';ctx.font='bold 8px Courier New';
+ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('BOT',0,-CAR_H/2-8);
+ctx.restore();
+}
+function draw(){
+ctx.clearRect(0,0,W,H);
+if(flashT>0){ctx.fillStyle=`rgba(255,0,80,${flashT*.055})`;ctx.fillRect(0,0,W,H);}
+const bg=ctx.createLinearGradient(0,0,0,H);
+bg.addColorStop(0,'#000010');bg.addColorStop(1,'#050520');
+ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+for(const s of stars){
+ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r,0,Math.PI*2);
+ctx.fillStyle=`rgba(255,255,255,${.22+Math.random()*.22})`;ctx.fill();
+}
+const{rW,rL,lW}=roadInfo();
+const rg=ctx.createLinearGradient(rL,0,rL+rW,0);
+rg.addColorStop(0,'#09091a');rg.addColorStop(.5,'#111128');rg.addColorStop(1,'#09091a');
+ctx.fillStyle=rg;ctx.fillRect(rL,0,rW,H);
+ctx.shadowColor='#0ff';ctx.shadowBlur=16;
+ctx.strokeStyle='rgba(0,255,255,.5)';ctx.lineWidth=2;
+[rL,rL+rW].forEach(lx=>{ctx.beginPath();ctx.moveTo(lx,0);ctx.lineTo(lx,H);ctx.stroke();});
+ctx.shadowBlur=0;
+const segH=H/6;
+for(let l=1;l<LANES;l++){
+ctx.strokeStyle='rgba(0,255,255,.12)';ctx.lineWidth=1;
+ctx.setLineDash([segH*.44,segH*.56]);ctx.lineDashOffset=-roadY;
+ctx.beginPath();ctx.moveTo(rL+l*lW,0);ctx.lineTo(rL+l*lW,H);ctx.stroke();
+}
+ctx.setLineDash([]);
+for(const e of enemies)drawCarShape(e.x,e.y,e.w,e.h,e.color,false);
+if((gameMode==='race-bot'||gameMode==='race-online')&&gameState==='playing'){
+const bx=laneX(Math.round(botLane));
+const by=Math.max(60,Math.min(H-60,player.y-(oppDist-myDist)*8));
+drawBotCar(bx,by);
+}
+if(gameState==='playing'){
+const blink=player.inv>0&&Math.floor(player.inv/6)%2===0;
+if(!blink)drawCarShape(player.x,player.y,CAR_W,CAR_H,'#00eeff',true);
+}
+if(gameState==='playing'){
+ctx.save();
+ctx.font='bold 11px Courier New';ctx.textAlign='center';ctx.textBaseline='middle';
+ctx.fillStyle='rgba(255,220,0,.65)';ctx.shadowColor='#ff0';ctx.shadowBlur=6;
+ctx.fillText(`SPD ${Math.round(gameSpeed)}`,W/2,H-118);
+ctx.restore();
+}
+}
+// ═══════════════════════════
+//  LOOP
+// ═══════════════════════════
+let lastT=0;
+function loop(ts){
+requestAnimationFrame(loop);
+if(ts-lastT<14)return;lastT=ts;
+update();draw();
+}
+requestAnimationFrame(loop);
+// ═══════════════════════════════════════════════════════
+//  WEBRTC — PeerJS with robust fallback & immediate code
+// ═══════════════════════════════════════════════════════
+let peer=null,conn=null,myRoomCode=null;
+function genCode(){
+const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let c='';for(let i=0;i<4;i++)c+=chars[Math.floor(Math.random()*chars.length)];
+return c;
+}
+function loadPeerJS(cb){
+if(window.Peer){cb();return;}
+const s=document.createElement('script');
+s.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+s.onload=cb;
+s.onerror=()=>{
+const s2=document.createElement('script');
+s2.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+s2.onload=cb;
+s2.onerror=()=>{
+document.getElementById('lobby-status').textContent='⚠ Network error. Check internet.';
+};
+document.head.appendChild(s2);
+};
+document.head.appendChild(s);
+}
+function showLobby(){
+showScreen('scr-lobby');
+showLobbyTab('host');
+}
+function showLobbyTab(tab){
+document.getElementById('panel-host').style.display=tab==='host'?'block':'none';
+document.getElementById('panel-join').style.display=tab==='join'?'block':'none';
+const hc=tab==='host'?'#0ff':'rgba(0,255,255,.3)';
+const jc=tab==='join'?'#0ff':'rgba(0,255,255,.3)';
+document.getElementById('tab-host').style.cssText+=`;border-color:${hc};color:${hc}`;
+document.getElementById('tab-join').style.cssText+=`;border-color:${jc};color:${jc}`;
+if(tab==='host')hostRoom();
+}
+// 🔁 UPDATED: Persistent room code with sessionStorage
+function hostRoom(){
+    rtcClose();
+    
+    // Try to restore existing code from session first
+    myRoomCode = sessionStorage.getItem('neonRoomCode');
+    if(!myRoomCode){
+        myRoomCode = genCode();
+        sessionStorage.setItem('neonRoomCode', myRoomCode);
+    }
+    
+    document.getElementById('lobby-code').textContent = myRoomCode;
+    document.getElementById('lobby-status').textContent = 'Loading network...';
+    
+    loadPeerJS(()=>{
+        const peerId = 'nd-room-' + myRoomCode;
+        peer = new Peer(peerId, {
+            debug: 1,
+            config: {
+                iceServers: [
+                    {urls:'stun:stun.l.google.com:19302'},
+                    {urls:'stun:stun1.l.google.com:19302'},
+                    {urls:'stun:global.stun.twilio.com:3478'}
+                ]
+            }
+        });
+        peer.on('open',id=>{
+            document.getElementById('lobby-status').textContent='Waiting for opponent...';
+        });
+        peer.on('connection',c=>{
+            conn=c;
+            document.getElementById('lobby-status').textContent='✓ Opponent connected!';
+            conn.on('open',()=>{
+                setTimeout(()=>{
+                    gameMode='race-online';
+                    conn.send({type:'start'});
+                    startCountdown(()=>beginGame());
+                },600);
+            });
+            conn.on('data',onRtcData);
+            conn.on('close',()=>{if(gameState==='playing')updateNetBadge('off');});
+        });
+        peer.on('error',err=>{
+            console.warn('PeerJS host error:',err);
+            document.getElementById('lobby-status').textContent='⚠ '+err.type+' — try again';
+        });
+    });
+}
+// ═══════════════════════════
+//  REFRESH CODE FUNCTION — UPDATED
+// ═══════════════════════════
+function refreshCode(){
+    sessionStorage.removeItem('neonRoomCode');
+    myRoomCode = genCode();
+    sessionStorage.setItem('neonRoomCode', myRoomCode);
+    document.getElementById('lobby-code').textContent = myRoomCode;
+    document.getElementById('lobby-status').textContent = '✨ Code refreshed!';
+    
+    if(peer){
+        try{peer.destroy();}catch(e){}
+        peer=null;
+    }
+    loadPeerJS(()=>{
+        const peerId='nd-room-'+myRoomCode;
+        peer=new Peer(peerId,{
+            debug:1,
+            config:{
+                iceServers:[
+                    {urls:'stun:stun.l.google.com:19302'},
+                    {urls:'stun:stun1.l.google.com:19302'},
+                    {urls:'stun:global.stun.twilio.com:3478'}
+                ]
+            }
+        });
+        peer.on('open',id=>{
+            document.getElementById('lobby-status').textContent='Waiting for opponent...';
+        });
+        peer.on('connection',c=>{
+            conn=c;
+            document.getElementById('lobby-status').textContent='✓ Opponent connected!';
+            conn.on('open',()=>{
+                setTimeout(()=>{
+                    gameMode='race-online';
+                    conn.send({type:'start'});
+                    startCountdown(()=>beginGame());
+                },600);
+            });
+            conn.on('data',onRtcData);
+            conn.on('close',()=>{if(gameState==='playing')updateNetBadge('off');});
+        });
+        peer.on('error',err=>{
+            console.warn('PeerJS host error:',err);
+            document.getElementById('lobby-status').textContent='⚠ '+err.type+' — try again';
+        });
+    });
+}
+function joinRoom(){
+    const code=document.getElementById('join-input').value.trim().toUpperCase();
+    if(code.length!==4){document.getElementById('join-status').textContent='Enter 4-char code';return;}
+    document.getElementById('join-status').textContent='Connecting...';
+    loadPeerJS(()=>{
+        rtcClose();
+        peer=new Peer({
+            debug:1,
+            config:{
+                iceServers:[
+                    {urls:'stun:stun.l.google.com:19302'},
+                    {urls:'stun:stun1.l.google.com:19302'},
+                    {urls:'stun:global.stun.twilio.com:3478'}
+                ]
+            }
+        });
+        peer.on('open',()=>{
+            const targetId='nd-room-'+code;
+            conn=peer.connect(targetId,{reliable:true,serialization:'json'});
+            conn.on('open',()=>{
+                document.getElementById('join-status').textContent='✓ Connected! Waiting for start...';
+            });
+            conn.on('data',onRtcData);
+            conn.on('close',()=>{if(gameState==='playing')updateNetBadge('off');});
+        });
+        peer.on('error',err=>{
+            console.warn('PeerJS join error:',err);
+            document.getElementById('join-status').textContent='⚠ '+err.type+' — check code & retry';
+        });
+    });
+}
+function onRtcData(data){
+    if(data.type==='start'){
+        gameMode='race-online';
+        startCountdown(()=>beginGame());
+    } else if(data.type==='pos'){
+        oppDist=data.dist;
+        if(oppDist>=RACE_DIST&&gameState==='playing')endGame('lose');
+    }
+}
+function rtcSend(data){try{if(conn&&conn.open)conn.send(data);}catch(e){}}
+function rtcClose(){
+    try{if(conn)conn.close();}catch(e){}
+    try{if(peer)peer.destroy();}catch(e){}
+    conn=null;peer=null;
+}
+// 🧹 UPDATED: Clear session storage when canceling lobby
+function cancelLobby(){
+    rtcClose();
+    sessionStorage.removeItem('neonRoomCode');
+    showScreen('scr-menu');
+}
+// 📋 NEW: Copy room code function
+function copyRoomCode(){
+    const code = document.getElementById('lobby-code').textContent;
+    if(!code || code === '????') return;
+    
+    navigator.clipboard.writeText(code).then(()=>{
+        const btn = document.getElementById('btn-copy-code');
+        const originalText = btn.textContent;
+        btn.textContent = '✓ COPIED!';
+        btn.classList.add('copied');
+        
+        setTimeout(()=>{
+            btn.textContent = originalText;
+            btn.classList.remove('copied');
+        }, 1500);
+    }).catch(err=>{
+        // Fallback for older browsers
+        const textarea = document.createElement('textarea');
+        textarea.value = code;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        
+        const btn = document.getElementById('btn-copy-code');
+        btn.textContent = '✓ COPIED!';
+        btn.classList.add('copied');
+        setTimeout(()=>{
+            btn.textContent = '📋 COPY';
+            btn.classList.remove('copied');
+        }, 1500);
+    });
+}
+</script>
+</body>
+</html>
+
